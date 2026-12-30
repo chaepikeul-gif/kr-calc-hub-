@@ -397,14 +397,50 @@ function render() {
   }).join("");
 }
 
+var STORAGE_KEY = "kr_calc_car_finance_2026_v1";
+
+function saveState() {
+  try {
+    var data = { inputs: {}, theme: document.documentElement.getAttribute("data-theme") };
+    document.querySelectorAll("input").forEach(function (el) {
+      if (el.id) data.inputs[el.id] = el.value;
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    var data = JSON.parse(raw);
+    if (!data || typeof data !== "object") return;
+    if (data.inputs && typeof data.inputs === "object") {
+      document.querySelectorAll("input").forEach(function (el) {
+        if (el.id && Object.prototype.hasOwnProperty.call(data.inputs, el.id) &&
+            typeof data.inputs[el.id] === "string") {
+          el.value = data.inputs[el.id];
+        }
+      });
+    }
+    if (data.theme === "light" || data.theme === "dark") {
+      document.documentElement.setAttribute("data-theme", data.theme);
+    }
+  } catch (e) {}
+}
+
+loadState();
+
 document.querySelectorAll("input").forEach(function (el) {
-  el.addEventListener("input", render);
+  el.addEventListener("input", function () { render(); saveState(); });
+  el.addEventListener("change", function () { render(); saveState(); });
 });
 document.getElementById("themeBtn").addEventListener("click", function () {
   var root = document.documentElement;
   var dark = root.getAttribute("data-theme") === "dark" ||
     (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
   root.setAttribute("data-theme", dark ? "light" : "dark");
+  saveState();
 });
 render();
 </script>

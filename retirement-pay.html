@@ -61,6 +61,11 @@
   .formula{background:var(--surface2);border-radius:10px;padding:12px 14px;font-weight:650;overflow-x:auto;white-space:nowrap}
   footer{color:var(--muted);font-size:13px;margin-top:18px}
   .error{color:var(--danger-text);font-weight:650;margin-top:10px;min-height:1.4em}
+  .mode-switch{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;margin:0 0 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px}
+  .mode-btn{width:auto;border:0;border-radius:8px;padding:8px 12px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+  .mode-btn[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .mode-btn:hover{filter:none}
+  [hidden]{display:none !important}
 </style>
 </head>
 <body>
@@ -70,6 +75,10 @@
   <p class="sub">근로자퇴직급여보장법에 따른 법정 퇴직금을 세전 기준으로 추정합니다.</p>
 
   <section class="card" aria-label="입력">
+    <div class="mode-switch" role="group" aria-label="임금 입력 방식">
+      <button type="button" class="mode-btn" id="modeSalary" aria-pressed="true">월급(세전)으로 간편 입력</button>
+      <button type="button" class="mode-btn" id="modeDirect" aria-pressed="false">3개월 임금 총액 직접 입력</button>
+    </div>
     <div class="grid">
       <div>
         <label for="hireDate">입사일</label>
@@ -81,10 +90,15 @@
         <input id="retireDate" type="date">
         <div class="hint"><strong>마지막 근무일의 다음날</strong>을 입력하세요. 예: 12월 31일까지 근무했다면 퇴사일은 1월 1일입니다.</div>
       </div>
+      <div id="salaryBlock">
+        <label for="monthlySalary">월급(세전) (원)</label>
+        <input id="monthlySalary" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 3000000">
+        <div class="hint">한 달 월급(세전)을 적으면 <strong>× 3</strong>이 최근 3개월 임금 총액에 자동으로 반영됩니다.</div>
+      </div>
       <div>
-        <label for="wage3m">최근 3개월 임금 총액 (원)</label>
-        <input id="wage3m" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 9000000">
-        <div class="hint">퇴직일 전 3개월 동안 지급받은 임금 총액입니다. 아래 상여금·연차수당은 따로 입력하세요.</div>
+        <label for="wage3m" id="wage3mLabel">최근 3개월 임금 총액 (원 · 자동계산)</label>
+        <input id="wage3m" class="readonly" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 월급 300만 원 → 9000000" readonly>
+        <div class="hint" id="wage3mHint">월급(세전) × 3이 자동으로 반영됩니다. 상여금·연차수당은 아래에 따로 입력하세요.</div>
       </div>
       <div>
         <label for="days3m">최근 3개월 총일수 (일)</label>
@@ -243,10 +257,60 @@ if (typeof document !== "undefined") {
     $("days3m").value = days;
     $("periodHint").textContent = "산정기간: " + fmtDateUTC(start) + " ~ " + fmtDateUTC(new Date(retire - 86400000)) + " (" + days + "일)";
   }
-  $("retireDate").addEventListener("change", updateDays3m);
-  $("retireDate").addEventListener("input", updateDays3m);
+  var STORAGE_KEY = "kr_calc_retire_2026_v1";
+  var INPUT_IDS = ["hireDate", "retireDate", "wage3m", "bonusAnnual", "leavePayAnnual", "weeklyHours", "monthlySalary"];
+  var currentMode = "salary";
 
-  $("calcBtn").addEventListener("click", function () {
+  function saveState() {
+    try {
+      var data = { mode: currentMode };
+      INPUT_IDS.forEach(function (id) { data[id] = $(id).value; });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  function readState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      return data && typeof data === "object" ? data : null;
+    } catch (e) { return null; }
+  }
+
+  function syncWageFromSalary() {
+    var raw = $("monthlySalary").value;
+    if (raw === "") { $("wage3m").value = ""; return; }
+    var n = Number(raw);
+    $("wage3m").value = (isFinite(n) && n >= 0) ? String(Math.round(n * 3)) : "";
+  }
+
+  function applyMode(mode) {
+    currentMode = mode === "direct" ? "direct" : "salary";
+    var isSalary = currentMode === "salary";
+    $("modeSalary").setAttribute("aria-pressed", isSalary ? "true" : "false");
+    $("modeDirect").setAttribute("aria-pressed", isSalary ? "false" : "true");
+    $("salaryBlock").hidden = !isSalary;
+    var wageInput = $("wage3m");
+    wageInput.readOnly = isSalary;
+    if (isSalary) {
+      wageInput.classList.add("readonly");
+      wageInput.placeholder = "예: 월급 300만 원 → 9000000";
+      $("wage3mLabel").textContent = "최근 3개월 임금 총액 (원 · 자동계산)";
+      $("wage3mHint").textContent = "월급(세전) × 3이 자동으로 반영됩니다. 상여금·연차수당은 아래에 따로 입력하세요.";
+    } else {
+      wageInput.classList.remove("readonly");
+      wageInput.placeholder = "예: 9000000";
+      $("wage3mLabel").textContent = "최근 3개월 임금 총액 (원)";
+      $("wage3mHint").textContent = "퇴직일 전 3개월 동안 지급받은 임금 총액입니다. 아래 상여금·연차수당은 따로 입력하세요.";
+    }
+  }
+
+  function recalcIfShown() {
+    if ($("result").classList.contains("show")) runCalc();
+  }
+
+  function runCalc() {
     $("error").textContent = "";
     try {
       var r = calculateRetirementPay({
@@ -281,7 +345,71 @@ if (typeof document !== "undefined") {
       $("result").classList.remove("show");
       $("error").textContent = e.message;
     }
+  }
+
+  $("modeSalary").addEventListener("click", function () {
+    if (currentMode === "salary") return;
+    var wage = $("wage3m").value;
+    if (wage !== "") {
+      var converted = Math.round(Number(wage) / 3);
+      $("monthlySalary").value = (isFinite(converted) && converted > 0) ? String(converted) : "";
+    } else {
+      $("monthlySalary").value = "";
+    }
+    applyMode("salary");
+    syncWageFromSalary();
+    saveState();
+    recalcIfShown();
   });
+
+  $("modeDirect").addEventListener("click", function () {
+    if (currentMode === "direct") return;
+    applyMode("direct");
+    saveState();
+    recalcIfShown();
+  });
+
+  $("monthlySalary").addEventListener("input", function () {
+    syncWageFromSalary();
+    saveState();
+    recalcIfShown();
+  });
+
+  $("retireDate").addEventListener("change", updateDays3m);
+  $("retireDate").addEventListener("input", updateDays3m);
+
+  INPUT_IDS.forEach(function (id) {
+    var el = $(id);
+    el.addEventListener("input", function () {
+      saveState();
+      if (id !== "monthlySalary") recalcIfShown();
+    });
+    el.addEventListener("change", function () { saveState(); });
+  });
+
+  $("calcBtn").addEventListener("click", function () {
+    saveState();
+    runCalc();
+  });
+
+  /* Restore saved inputs from localStorage (safe if storage is unavailable). */
+  (function restore() {
+    var data = readState();
+    if (data) {
+      INPUT_IDS.forEach(function (id) {
+        if (typeof data[id] === "string") $(id).value = data[id];
+      });
+      applyMode(data.mode === "direct" ? "direct" : "salary");
+      if (currentMode === "salary") syncWageFromSalary();
+    } else {
+      applyMode("salary");
+    }
+    updateDays3m();
+    if ($("hireDate").value && $("retireDate").value &&
+        ($("wage3m").value !== "" || $("bonusAnnual").value !== "" || $("leavePayAnnual").value !== "")) {
+      runCalc();
+    }
+  })();
 }
 </script>
 </body>
