@@ -260,6 +260,7 @@ if (typeof document !== "undefined") {
   var STORAGE_KEY = "kr_calc_retire_2026_v1";
   var INPUT_IDS = ["hireDate", "retireDate", "wage3m", "bonusAnnual", "leavePayAnnual", "weeklyHours", "monthlySalary"];
   var currentMode = "salary";
+  var hasCalculated = false;
 
   function saveState() {
     try {
@@ -307,12 +308,17 @@ if (typeof document !== "undefined") {
   }
 
   function recalcIfShown() {
-    if ($("result").classList.contains("show")) runCalc();
+    if (hasCalculated) runCalc();
   }
 
   function runCalc() {
+    hasCalculated = true;
     $("error").textContent = "";
     try {
+      if (currentMode === "salary" && $("monthlySalary").value === "" &&
+          !$("bonusAnnual").value && !$("leavePayAnnual").value) {
+        throw new Error("월급(세전)을 입력하세요.");
+      }
       var r = calculateRetirementPay({
         hireDate: $("hireDate").value,
         retireDate: $("retireDate").value,
