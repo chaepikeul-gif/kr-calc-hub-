@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자동차 할부 vs 리스/렌트 총액 비교 계산기</title>
+<meta name="description" content="같은 기간 동안 자동차 할부 구매, 리스, 장기렌트의 총 지출과 순비용, 월평균 비용을 비교합니다.">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f4f6f8; --surface:#ffffff; --surface-2:#eef2f6; --text:#17202a; --muted:#5d6b7a;
+    --border:#d9e1e8; --accent:#1769e0; --accent-soft:#e3eefc; --good:#087f5b; --good-soft:#dcf5ea;
+    --warn-bg:#fff4d6; --warn-text:#6b4e00; --warn-border:#e8c96a; --shadow:0 10px 30px rgba(23,32,42,.08);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#10151b; --surface:#1a212b; --surface-2:#232d3a; --text:#edf2f7; --muted:#a7b4c2;
+      --border:#334152; --accent:#6aa8ff; --accent-soft:#213650; --good:#4ade9e; --good-soft:#173b2d;
+      --warn-bg:#3a2f12; --warn-text:#ffe08a; --warn-border:#7a621f; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#10151b; --surface:#1a212b; --surface-2:#232d3a; --text:#edf2f7; --muted:#a7b4c2;
+    --border:#334152; --accent:#6aa8ff; --accent-soft:#213650; --good:#4ade9e; --good-soft:#173b2d;
+    --warn-bg:#3a2f12; --warn-text:#ffe08a; --warn-border:#7a621f; --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    line-height:1.55;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 56px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+  h1{font-size:clamp(24px,4vw,36px);line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0;max-width:760px}
+  .theme-btn{
+    flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text);
+    border-radius:999px;padding:8px 14px;cursor:pointer;font:inherit;font-size:14px;
+  }
+  .theme-btn:hover{border-color:var(--accent)}
+  .notice{
+    background:var(--warn-bg);color:var(--warn-text);border:1px solid var(--warn-border);
+    border-radius:var(--radius);padding:14px 16px;margin:18px 0;font-size:14.5px;
+  }
+  .notice strong{display:block;margin-bottom:2px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:20px;box-shadow:var(--shadow);
+  }
+  .card h2{margin:0 0 4px;font-size:20px}
+  .card .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+  .tag{
+    display:inline-block;font-size:12px;font-weight:700;color:var(--accent);
+    background:var(--accent-soft);border-radius:999px;padding:2px 9px;margin-bottom:10px;
+  }
+  label{display:block;font-size:13.5px;font-weight:600;margin:13px 0 5px}
+  label .opt{color:var(--muted);font-weight:400}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:3px}
+  input{
+    width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;
+    background:var(--surface);color:var(--text);font:inherit;font-size:15px;
+  }
+  input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .summary{
+    margin-top:18px;background:var(--surface-2);border-radius:12px;padding:13px 14px;font-size:14px;
+  }
+  .summary dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 12px}
+  .summary dt{color:var(--muted)}
+  .summary dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .summary dd.total{color:var(--accent);font-size:16px}
+  section.results{margin-top:22px}
+  section.results h2{font-size:22px;margin:0 0 6px}
+  .verdict{
+    background:var(--good-soft);border:1px solid var(--good);color:var(--text);
+    border-radius:var(--radius);padding:15px 17px;margin:14px 0;font-size:15.5px;
+  }
+  .verdict strong{color:var(--good)}
+  .table-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:14.5px}
+  th,td{padding:12px 14px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left;color:var(--muted);font-weight:600}
+  thead th{background:var(--surface-2);color:var(--text);font-size:15px}
+  tbody tr:last-child td{border-bottom:0}
+  tr.net td{font-weight:800;font-size:16px}
+  td.cheapest,th.cheapest{background:var(--good-soft)}
+  .badge{
+    display:inline-block;background:var(--good);color:#fff;border-radius:999px;
+    font-size:11.5px;font-weight:800;padding:1px 8px;margin-left:6px;vertical-align:2px;
+  }
+  @media (prefers-color-scheme: dark){ .badge{color:#0b241a} }
+  :root[data-theme="dark"] .badge{color:#0b241a}
+  .bars{margin-top:18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .bars h3{margin:0 0 12px;font-size:16px}
+  .bar-row{display:grid;grid-template-columns:110px 1fr 130px;gap:12px;align-items:center;margin:9px 0;font-size:13.5px}
+  .bar-track{height:14px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--accent);border-radius:999px;min-width:2px;transition:width .25s ease}
+  .bar-fill.best{background:var(--good)}
+  .bar-val{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .notes{color:var(--muted);font-size:13.5px;margin-top:20px}
+  .notes li{margin:5px 0}
+  footer{color:var(--muted);font-size:12.5px;margin-top:28px}
+  @media (max-width:900px){
+    .grid{grid-template-columns:1fr}
+    .bar-row{grid-template-columns:86px 1fr 112px}
+    header{flex-direction:column}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav style="font-size:13px;margin-bottom:8px;"><a href="./index.html" style="color:var(--muted);text-decoration:none;font-weight:600;padding:6px 10px;margin-left:-10px;border-radius:10px;">← 전체 계산기</a></nav>
+  <header>
+    <div>
+      <h1>자동차 할부 vs 리스/렌트 총액 비교</h1>
+      <p class="lead">같은 기간을 기준으로 할부 구매, 리스(반납/인수), 장기렌트의 총 지출과 만기 후 남는 가치를 반영한 순비용, 월평균 비용을 비교합니다. 아래 금액은 예시값이니 실제 견적 조건으로 바꿔 입력하세요.</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="밝은 모드와 어두운 모드 전환">🌗 모드 전환</button>
+  </header>
+
+  <div class="notice" role="note">
+    <strong>⚠️ 같은 조건으로 입력해야 비교가 됩니다</strong>
+    보험·자동차세·정비·소모품 포함 여부는 상품마다 다릅니다. 리스/렌트료에 포함된 항목이 할부 쪽에는 빠져 있으면, 그 비용을 할부 쪽에 더하거나 포함 항목을 맞춰서 입력하세요. 사업자 비용처리·부가세 환급 가능 여부는 개인/법인, 차량 종류, 사용 형태에 따라 달라지므로 세무 상담이 필요합니다. 이 계산기는 세금 혜택을 반영하지 않습니다.
+  </div>
+
+  <div class="grid">
+    <!-- A. 할부 -->
+    <article class="card" aria-labelledby="h-installment">
+      <span class="tag">A</span>
+      <h2 id="h-installment">할부 구매</h2>
+      <p class="sub">원리금균등상환 기준. 만기 후 차량은 내 소유가 됩니다.</p>
+
+      <label for="aPrice">차량가격 (원)</label>
+      <input id="aPrice" type="number" min="0" step="100000" value="30000000" inputmode="numeric">
+      <div class="hint">취득세·등록비 등 부대비용을 포함하려면 그만큼 더해 입력하세요.</div>
+
+      <label for="aDown">선수금 (원)</label>
+      <input id="aDown" type="number" min="0" step="100000" value="5000000" inputmode="numeric">
+
+      <label for="aMonths">할부 개월</label>
+      <input id="aMonths" type="number" min="1" max="120" step="1" value="36" inputmode="numeric">
+
+      <label for="aRate">연이율 (%)</label>
+      <input id="aRate" type="number" min="0" step="0.1" value="5.9" inputmode="decimal">
+
+      <label for="aResidual">만기 후 차량 잔존가치 (원) <span class="opt">선택</span></label>
+      <input id="aResidual" type="number" min="0" step="100000" value="15000000" inputmode="numeric">
+      <div class="hint">기간 종료 시점에 차를 팔면 받을 수 있는 예상 금액. 순비용 = 총 지출 − 잔존가치로 계산합니다. 비우면 0원으로 봅니다.</div>
+
+      <div class="summary" aria-live="polite"><dl id="aSummary"></dl></div>
+    </article>
+
+    <!-- B. 리스 -->
+    <article class="card" aria-labelledby="h-lease">
+      <span class="tag">B</span>
+      <h2 id="h-lease">리스</h2>
+      <p class="sub">만기에 반납하거나, 인수금을 내고 차량을 인수할 수 있습니다.</p>
+
+      <label for="bDeposit">보증금 (원) <span class="opt">만기 환급 가정</span></label>
+      <input id="bDeposit" type="number" min="0" step="100000" value="5000000" inputmode="numeric">
+      <div class="hint">보증금은 만기에 돌려받는 것으로 보고 순비용에서 제외합니다(현금 지출 총액에는 포함). 환급되지 않는 금액이면 아래 선수금에 입력하세요.</div>
+
+      <label for="bPrepaid">선수금 (원) <span class="opt">환급 없음</span></label>
+      <input id="bPrepaid" type="number" min="0" step="100000" value="0" inputmode="numeric">
+
+      <label for="bMonthly">월 리스료 (원)</label>
+      <input id="bMonthly" type="number" min="0" step="10000" value="450000" inputmode="numeric">
+
+      <label for="bMonths">리스 개월</label>
+      <input id="bMonths" type="number" min="1" max="120" step="1" value="36" inputmode="numeric">
+
+      <label for="bTakeover">만기 인수금 (원) <span class="opt">선택</span></label>
+      <input id="bTakeover" type="number" min="0" step="100000" value="15000000" inputmode="numeric">
+      <div class="hint">입력하면 ‘리스 인수’ 경우를 따로 계산합니다. 비우면 반납 경우만 비교합니다.</div>
+
+      <label for="bResidual">인수 후 차량 잔존가치 (원) <span class="opt">선택</span></label>
+      <input id="bResidual" type="number" min="0" step="100000" value="14000000" inputmode="numeric">
+      <div class="hint">인수한 차량의 만기 시점 예상 가치. 인수 순비용에서 차감합니다.</div>
+
+      <div class="summary" aria-live="polite"><dl id="bSummary"></dl></div>
+    </article>
+
+    <!-- C. 장기렌트 -->
+    <article class="card" aria-labelledby="h-rent">
+      <span class="tag">C</span>
+      <h2 id="h-rent">장기렌트</h2>
+      <p class="sub">만기에 차량을 반납합니다. 보험·정비 포함 여부를 확인하세요.</p>
+
+      <label for="cDeposit">보증금 (원) <span class="opt">만기 환급 가정</span></label>
+      <input id="cDeposit" type="number" min="0" step="100000" value="5000000" inputmode="numeric">
+      <div class="hint">보증금은 만기에 돌려받는 것으로 보고 순비용에서 제외합니다(현금 지출 총액에는 포함).</div>
+
+      <label for="cMonthly">월 렌트료 (원)</label>
+      <input id="cMonthly" type="number" min="0" step="10000" value="550000" inputmode="numeric">
+
+      <label for="cMonths">렌트 개월</label>
+      <input id="cMonths" type="number" min="1" max="120" step="1" value="36" inputmode="numeric">
+
+      <div class="summary" aria-live="polite"><dl id="cSummary"></dl></div>
+    </article>
+  </div>
+
+  <section class="results" aria-labelledby="h-compare">
+    <h2 id="h-compare">나란히 비교</h2>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <div class="table-wrap">
+      <table id="compareTable">
+        <thead><tr id="compareHead"></tr></thead>
+        <tbody id="compareBody"></tbody>
+      </table>
+    </div>
+
+    <div class="bars">
+      <h3>순비용 비교 (낮을수록 유리)</h3>
+      <div id="bars"></div>
+    </div>
+  </section>
+
+  <ul class="notes">
+    <li><strong>총 현금지출</strong>은 기간 동안 실제로 나가는 돈의 합계입니다(보증금 포함, 만기 환급·차량 가치 차감 전).</li>
+    <li><strong>순비용</strong>은 총 현금지출에서 만기에 돌려받는 보증금과, 차량을 소유하게 되는 경우 그 잔존가치를 뺀 실질 비용입니다. 가장 저렴한 방식은 순비용 기준으로 표시합니다.</li>
+    <li><strong>월평균 비용</strong>은 순비용을 개월 수로 나눈 값입니다. 비교 기간(개월)이 서로 다르면 월평균으로 보되, 기간이 길수록 차량 가치 하락이 커지므로 같은 개월로 맞추는 것을 권장합니다.</li>
+    <li>할부 월납입금은 원리금균등상환 공식으로 계산합니다. 중도상환수수료, 연체료, 만기 연장·중도 해지 위약금, 초과 주행거리·차량 손상에 따른 정산금은 반영하지 않습니다.</li>
+    <li>잔존가치는 예상치일 뿐 실제 중고차 시세와 다를 수 있습니다. 잔존가치를 비워 두면 할부·리스 인수의 순비용이 실제보다 크게 보이니, 반납 방식과 비교할 때는 꼭 입력하세요.</li>
+  </ul>
+
+  <footer>이 계산기는 입력한 조건에 대한 단순 비교용이며, 금융상품 권유나 세무 자문이 아닙니다. 계약 전 상품설명서와 견적서의 포함 항목, 수수료, 만기 조건을 확인하세요.</footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- 순수 계산 함수 (검증 대상) ---------- */
+
+// 원리금균등상환 월납입금: M = P * r / (1 - (1+r)^-n), r = 연이율/12
+function monthlyPayment(principal, annualRatePct, months) {
+  if (principal <= 0 || months <= 0) return 0;
+  var r = annualRatePct / 100 / 12;
+  if (r === 0) return principal / months;
+  return principal * r / (1 - Math.pow(1 + r, -months));
+}
+
+// A. 할부 구매
+function calcInstallment(price, down, months, annualRatePct, residual) {
+  var principal = Math.max(price - down, 0);
+  var monthly = monthlyPayment(principal, annualRatePct, months);
+  var totalPaid = monthly * months;              // 할부로 낸 총액(원금+이자)
+  var totalInterest = totalPaid - principal;
+  var totalOutlay = down + totalPaid;            // 총 현금지출
+  var netCost = totalOutlay - residual;          // 순비용(잔존가치 차감)
+  return {
+    principal: principal, monthly: monthly, totalInterest: totalInterest,
+    totalOutlay: totalOutlay, refundOrValue: residual, netCost: netCost,
+    monthlyAvg: months > 0 ? netCost / months : 0, months: months, ownsCar: true
+  };
+}
+
+// B. 리스: 반납 / 인수 구분. 보증금은 만기 환급(또는 인수금에 충당)으로 가정해 순비용에서 제외.
+function calcLease(deposit, prepaid, monthly, months, takeover, residual) {
+  var leaseTotal = monthly * months;
+  var ret = {
+    totalOutlay: deposit + prepaid + leaseTotal,
+    refundOrValue: deposit,
+    netCost: prepaid + leaseTotal,
+    months: months, ownsCar: false
+  };
+  ret.monthlyAvg = months > 0 ? ret.netCost / months : 0;
+  var take = null;
+  if (takeover > 0) {
+    take = {
+      totalOutlay: deposit + prepaid + leaseTotal + takeover,
+      refundOrValue: deposit + residual,
+      netCost: prepaid + leaseTotal + takeover - residual,
+      months: months, ownsCar: true
+    };
+    take.monthlyAvg = months > 0 ? take.netCost / months : 0;
+  }
+  return { leaseTotal: leaseTotal, returnCase: ret, takeoverCase: take };
+}
+
+// C. 장기렌트: 보증금 만기 환급 가정
+function calcRent(deposit, monthly, months) {
+  var rentTotal = monthly * months;
+  var netCost = rentTotal;
+  return {
+    rentTotal: rentTotal,
+    totalOutlay: deposit + rentTotal,
+    refundOrValue: deposit,
+    netCost: netCost,
+    monthlyAvg: months > 0 ? netCost / months : 0,
+    months: months, ownsCar: false
+  };
+}
+
+/* ---------- 화면 표시 ---------- */
+
+function num(id) {
+  var v = parseFloat(document.getElementById(id).value);
+  return isFinite(v) && v > 0 ? v : 0;
+}
+function monthsOf(id) {
+  var v = Math.round(parseFloat(document.getElementById(id).value));
+  if (!isFinite(v) || v < 1) return 1;
+  return Math.min(v, 120);
+}
+function won(v) {
+  return Math.round(v).toLocaleString("ko-KR") + "원";
+}
+function rows(pairs) {
+  return pairs.map(function (p) {
+    return '<div style="display:contents"><dt' + (p[2] ? ' class="total"' : "") + ">" + p[0] +
+      "</dt><dd" + (p[2] ? ' class="total"' : "") + ">" + p[1] + "</dd></div>";
+  }).join("");
+}
+
+function render() {
+  var a = calcInstallment(num("aPrice"), num("aDown"), monthsOf("aMonths"), num("aRate"), num("aResidual"));
+  var b = calcLease(num("bDeposit"), num("bPrepaid"), num("bMonthly"), monthsOf("bMonths"), num("bTakeover"), num("bResidual"));
+  var c = calcRent(num("cDeposit"), num("cMonthly"), monthsOf("cMonths"));
+
+  document.getElementById("aSummary").innerHTML = rows([
+    ["할부 원금", won(a.principal)],
+    ["월 납입금", won(a.monthly)],
+    ["총 이자", won(a.totalInterest)],
+    ["총 지출", won(a.totalOutlay), true],
+    ["순비용 (잔존가치 차감)", won(a.netCost)]
+  ]);
+  var bPairs = [
+    ["리스료 총액", won(b.leaseTotal)],
+    ["반납 시 총 지출", won(b.returnCase.totalOutlay), true],
+    ["반납 시 순비용", won(b.returnCase.netCost)]
+  ];
+  if (b.takeoverCase) {
+    bPairs.push(["인수 시 총 지출", won(b.takeoverCase.totalOutlay), true]);
+    bPairs.push(["인수 시 순비용", won(b.takeoverCase.netCost)]);
+  }
+  document.getElementById("bSummary").innerHTML = rows(bPairs);
+  document.getElementById("cSummary").innerHTML = rows([
+    ["렌트료 총액", won(c.rentTotal)],
+    ["총 지출", won(c.totalOutlay), true],
+    ["순비용 (보증금 환급 후)", won(c.netCost)]
+  ]);
+
+  // 비교 열 구성
+  var cols = [
+    { name: "할부 구매", data: a, initial: num("aDown"), monthly: a.monthly },
+    { name: "리스 반납", data: b.returnCase, initial: num("bDeposit") + num("bPrepaid"), monthly: num("bMonthly") }
+  ];
+  if (b.takeoverCase) {
+    cols.push({ name: "리스 인수", data: b.takeoverCase, initial: num("bDeposit") + num("bPrepaid"), monthly: num("bMonthly") });
+  }
+  cols.push({ name: "장기렌트", data: c, initial: num("cDeposit"), monthly: num("cMonthly") });
+
+  var bestIdx = 0;
+  cols.forEach(function (col, i) { if (col.data.netCost < cols[bestIdx].data.netCost) bestIdx = i; });
+
+  document.getElementById("compareHead").innerHTML = "<th>항목</th>" + cols.map(function (col, i) {
+    return '<th class="' + (i === bestIdx ? "cheapest" : "") + '">' + col.name +
+      (i === bestIdx ? '<span class="badge">가장 저렴</span>' : "") + "</th>";
+  }).join("");
+
+  var line = function (label, fn, cls) {
+    return '<tr class="' + (cls || "") + '"><td>' + label + "</td>" + cols.map(function (col, i) {
+      return '<td class="' + (i === bestIdx ? "cheapest" : "") + '">' + fn(col) + "</td>";
+    }).join("") + "</tr>";
+  };
+  document.getElementById("compareBody").innerHTML =
+    line("기간", function (col) { return col.data.months + "개월"; }) +
+    line("초기 지출 (선수금·보증금)", function (col) { return won(col.initial); }) +
+    line("월 납입금", function (col) { return won(col.monthly); }) +
+    line("총 현금지출", function (col) { return won(col.data.totalOutlay); }) +
+    line("만기 환급·잔존가치", function (col) { return "−" + won(col.data.refundOrValue); }) +
+    line("순비용 (실질 총비용)", function (col) { return won(col.data.netCost); }, "net") +
+    line("월평균 비용 (순비용 기준)", function (col) { return won(col.data.monthlyAvg); }) +
+    line("만기 후 차량 소유", function (col) { return col.data.ownsCar ? "소유" : "반납"; });
+
+  var best = cols[bestIdx];
+  var second = cols.filter(function (_, i) { return i !== bestIdx; })
+    .reduce(function (m, col) { return Math.min(m, col.data.netCost); }, Infinity);
+  var diff = second - best.data.netCost;
+  var sameMonths = cols.every(function (col) { return col.data.months === cols[0].data.months; });
+  document.getElementById("verdict").innerHTML =
+    "순비용 기준으로는 <strong>" + best.name + "</strong>이(가) 가장 저렴합니다: <strong>" +
+    won(best.data.netCost) + "</strong> (월평균 " + won(best.data.monthlyAvg) + ")" +
+    (isFinite(diff) && diff > 0 ? ", 다음으로 저렴한 방식보다 " + won(diff) + " 적게 듭니다." : ".") +
+    (sameMonths ? "" : " 다만 비교 기간이 서로 달라 월평균 비용도 함께 확인하세요.");
+
+  var maxNet = Math.max.apply(null, cols.map(function (col) { return Math.max(col.data.netCost, 0); }).concat([1]));
+  document.getElementById("bars").innerHTML = cols.map(function (col, i) {
+    var pct = Math.max(col.data.netCost, 0) / maxNet * 100;
+    return '<div class="bar-row"><span>' + col.name + '</span>' +
+      '<div class="bar-track"><div class="bar-fill' + (i === bestIdx ? " best" : "") +
+      '" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+      '<span class="bar-val">' + won(col.data.netCost) + "</span></div>";
+  }).join("");
+}
+
+document.querySelectorAll("input").forEach(function (el) {
+  el.addEventListener("input", render);
+});
+document.getElementById("themeBtn").addEventListener("click", function () {
+  var root = document.documentElement;
+  var dark = root.getAttribute("data-theme") === "dark" ||
+    (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  root.setAttribute("data-theme", dark ? "light" : "dark");
+});
+render();
+</script>
+</body>
+</html>

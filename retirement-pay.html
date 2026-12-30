@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026 퇴직금 계산기</title>
+<meta name="description" content="근로자퇴직급여보장법 기준 법정 퇴직금 계산기. 입사일·퇴사일, 최근 3개월 임금, 상여금·연차수당, 주 소정근로시간을 넣으면 1일 평균임금과 예상 퇴직금(세전)을 바로 계산합니다.">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f6f7f9; --surface:#ffffff; --surface2:#eef1f5;
+    --text:#171a1f; --muted:#5b6472; --border:#dde2ea;
+    --accent:#2563eb; --accent-text:#ffffff;
+    --warn-bg:#fff7e6; --warn-border:#f0c36d; --warn-text:#7a5200;
+    --danger-bg:#fef2f2; --danger-border:#fca5a5; --danger-text:#991b1b;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111418; --surface:#1a1f26; --surface2:#232a33;
+      --text:#f2f4f7; --muted:#a7b0bd; --border:#2e3642;
+      --accent:#3b82f6; --accent-text:#ffffff;
+      --warn-bg:#2b2110; --warn-border:#8a6a2a; --warn-text:#f5c86e;
+      --danger-bg:#2b1414; --danger-border:#7f2d2d; --danger-text:#fca5a5;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    line-height:1.55;
+  }
+  main{max-width:880px;margin:0 auto;padding:28px 18px 48px}
+  h1{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
+  .sub{color:var(--muted);margin:0 0 22px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-weight:650;margin-bottom:6px}
+  .hint{font-size:13px;color:var(--muted);margin-top:5px}
+  input{
+    width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:10px;
+    background:var(--surface);color:var(--text);font:inherit;
+  }
+  input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .readonly{background:var(--surface2)}
+  button{
+    width:100%;padding:13px 16px;border:0;border-radius:10px;cursor:pointer;
+    background:var(--accent);color:var(--accent-text);font:inherit;font-weight:700;
+  }
+  button:hover{filter:brightness(1.06)}
+  .result{display:none}
+  .result.show{display:block}
+  .big{font-size:32px;font-weight:800;letter-spacing:-.03em;margin:4px 0}
+  .rows{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin-top:14px}
+  .rows dt{color:var(--muted)} .rows dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .warn,.danger{border-radius:10px;padding:12px 14px;margin-top:14px;font-size:14px}
+  .warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text)}
+  .danger{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-text)}
+  ul{margin:8px 0 0;padding-left:20px}
+  .formula{background:var(--surface2);border-radius:10px;padding:12px 14px;font-weight:650;overflow-x:auto;white-space:nowrap}
+  footer{color:var(--muted);font-size:13px;margin-top:18px}
+  .error{color:var(--danger-text);font-weight:650;margin-top:10px;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+  <nav style="font-size:13px;margin-bottom:10px;"><a href="./index.html" style="color:var(--muted);text-decoration:none;font-weight:600;padding:6px 10px;margin-left:-10px;border-radius:10px;">← 전체 계산기</a></nav>
+  <h1>2026 퇴직금 계산기</h1>
+  <p class="sub">근로자퇴직급여보장법에 따른 법정 퇴직금을 세전 기준으로 추정합니다.</p>
+
+  <section class="card" aria-label="입력">
+    <div class="grid">
+      <div>
+        <label for="hireDate">입사일</label>
+        <input id="hireDate" type="date">
+        <div class="hint">근로를 시작한 날입니다.</div>
+      </div>
+      <div>
+        <label for="retireDate">퇴사일</label>
+        <input id="retireDate" type="date">
+        <div class="hint"><strong>마지막 근무일의 다음날</strong>을 입력하세요. 예: 12월 31일까지 근무했다면 퇴사일은 1월 1일입니다.</div>
+      </div>
+      <div>
+        <label for="wage3m">최근 3개월 임금 총액 (원)</label>
+        <input id="wage3m" type="number" min="0" step="1" inputmode="numeric" placeholder="예: 9000000">
+        <div class="hint">퇴직일 전 3개월 동안 지급받은 임금 총액입니다. 아래 상여금·연차수당은 따로 입력하세요.</div>
+      </div>
+      <div>
+        <label for="days3m">최근 3개월 총일수 (일)</label>
+        <input id="days3m" class="readonly" type="number" min="1" step="1" readonly>
+        <div class="hint" id="periodHint">퇴사일을 입력하면 자동으로 계산됩니다.</div>
+      </div>
+      <div>
+        <label for="bonusAnnual">연간 상여금 (원, 선택)</label>
+        <input id="bonusAnnual" type="number" min="0" step="1" inputmode="numeric" placeholder="없으면 0">
+        <div class="hint">퇴직 전 1년간 받은 상여금 총액의 <strong>3/12</strong>가 평균임금 산정에 가산됩니다.</div>
+      </div>
+      <div>
+        <label for="leavePayAnnual">연차수당 (원, 선택)</label>
+        <input id="leavePayAnnual" type="number" min="0" step="1" inputmode="numeric" placeholder="없으면 0">
+        <div class="hint">퇴직 전 1년간 받은 연차수당 총액의 <strong>3/12</strong>가 평균임금 산정에 가산됩니다.</div>
+      </div>
+      <div>
+        <label for="weeklyHours">주 소정근로시간 (시간, 선택)</label>
+        <input id="weeklyHours" type="number" min="0" step="0.5" inputmode="decimal" placeholder="예: 40">
+        <div class="hint">주 15시간 미만이면 법정 퇴직금 대상이 아닐 수 있습니다.</div>
+      </div>
+    </div>
+    <div style="height:16px"></div>
+    <button id="calcBtn" type="button">퇴직금 계산하기</button>
+    <div id="error" class="error" role="alert"></div>
+  </section>
+
+  <section id="result" class="card result" aria-label="결과" aria-live="polite">
+    <div class="sub" style="margin:0">예상 퇴직금 (세전)</div>
+    <div id="total" class="big">-</div>
+    <dl class="rows">
+      <dt>재직일수</dt><dd id="serviceDays">-</dd>
+      <dt>재직기간</dt><dd id="serviceText">-</dd>
+      <dt>최근 3개월 총일수</dt><dd id="days3mOut">-</dd>
+      <dt>평균임금 산정액</dt><dd id="avgBase">-</dd>
+      <dt>1일 평균임금</dt><dd id="dailyAvg">-</dd>
+    </dl>
+    <div id="eligibility"></div>
+  </section>
+
+  <section class="card" aria-label="계산 방법과 주의사항">
+    <h2 style="margin-top:0;font-size:19px">계산 방법</h2>
+    <div class="formula">퇴직금 = 1일 평균임금 × 30일 × (재직일수 ÷ 365)</div>
+    <ul>
+      <li>1일 평균임금 = (최근 3개월 임금 총액 + 연간 상여금 × 3/12 + 연차수당 × 3/12) ÷ 최근 3개월 총일수</li>
+      <li>재직일수 = 퇴사일(마지막 근무일 다음날) − 입사일</li>
+      <li>최근 3개월 총일수는 퇴사일 전 3개월의 달력상 일수로 자동 계산합니다.</li>
+    </ul>
+    <div class="warn">
+      <strong>주의:</strong>
+      <ul>
+        <li>근속기간이 1년 미만이거나 주 소정근로시간이 15시간 미만이면 법정 퇴직금 지급 대상이 아닙니다.</li>
+        <li>표시 금액은 세전 추정치입니다. 퇴직소득세 등 세금은 별도로 공제될 수 있습니다.</li>
+        <li>통상임금 적용, 회사 규정·단체협약, 중간정산 여부 등에 따라 실제 금액은 달라질 수 있습니다.</li>
+        <li>평균임금이 통상임금보다 적으면 통상임금을 평균임금으로 봅니다(근로기준법 제2조 제2항). 이 계산기는 통상임금을 별도로 반영하지 않습니다.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    공식 출처: 근로자퇴직급여보장법 제8조(퇴직금제도), 근로기준법 제2조(평균임금 정의), 고용노동부 퇴직금 안내.
+    이 계산기는 참고용 추정치이며 법률·세무 자문이 아닙니다.
+  </footer>
+</main>
+
+<script>
+"use strict";
+
+/* Pure calculation logic (also verified externally by extracting this script). */
+function parseDateUTC(s) {
+  if (!s) return null;
+  var p = String(s).split("-");
+  if (p.length !== 3) return null;
+  var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+  if (!y || !m || !d) return null;
+  var dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return dt;
+}
+function fmtDateUTC(dt) {
+  function pad(n){ return String(n).padStart(2, "0"); }
+  return dt.getUTCFullYear() + "-" + pad(dt.getUTCMonth() + 1) + "-" + pad(dt.getUTCDate());
+}
+/* Subtract calendar months, clamping the day to the target month's last day. */
+function subtractMonthsUTC(dt, months) {
+  var y = dt.getUTCFullYear(), m = dt.getUTCMonth() - months, d = dt.getUTCDate();
+  var first = new Date(Date.UTC(y, m, 1));
+  var lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, lastDay)));
+}
+function daysBetweenUTC(a, b) { return Math.round((b - a) / 86400000); }
+
+/**
+ * 퇴직금 = 1일 평균임금 × 30 × (재직일수 / 365)
+ * 1일 평균임금 = (최근3개월임금 + 연간상여금×3/12 + 연차수당×3/12) / 최근3개월총일수
+ * retireDate is the day after the last working day.
+ */
+function calculateRetirementPay(input) {
+  var hire = parseDateUTC(input.hireDate);
+  var retire = parseDateUTC(input.retireDate);
+  if (!hire) throw new Error("입사일을 입력하세요.");
+  if (!retire) throw new Error("퇴사일(마지막 근무일 다음날)을 입력하세요.");
+  var serviceDays = daysBetweenUTC(hire, retire);
+  if (serviceDays <= 0) throw new Error("퇴사일은 입사일보다 뒤여야 합니다.");
+
+  var wage3m = Number(input.wage3m || 0);
+  var bonusAnnual = Number(input.bonusAnnual || 0);
+  var leavePayAnnual = Number(input.leavePayAnnual || 0);
+  if (!(wage3m >= 0) || !(bonusAnnual >= 0) || !(leavePayAnnual >= 0)) {
+    throw new Error("금액은 0 이상으로 입력하세요.");
+  }
+  if (wage3m === 0 && bonusAnnual === 0 && leavePayAnnual === 0) {
+    throw new Error("최근 3개월 임금 총액을 입력하세요.");
+  }
+
+  var periodStart = subtractMonthsUTC(retire, 3);
+  var autoDays3m = daysBetweenUTC(periodStart, retire);
+  var days3m = input.days3m ? Number(input.days3m) : autoDays3m;
+  if (!(days3m > 0)) throw new Error("최근 3개월 총일수가 올바르지 않습니다.");
+
+  var avgBase = wage3m + bonusAnnual * 3 / 12 + leavePayAnnual * 3 / 12;
+  var dailyAvg = avgBase / days3m;
+  var retirementPay = dailyAvg * 30 * (serviceDays / 365);
+
+  var weeklyHours = (input.weeklyHours === "" || input.weeklyHours == null)
+    ? null : Number(input.weeklyHours);
+  var eligible = serviceDays >= 365 && (weeklyHours === null || weeklyHours >= 15);
+
+  return {
+    serviceDays: serviceDays,
+    periodStart: fmtDateUTC(periodStart),
+    periodEnd: fmtDateUTC(new Date(retire - 86400000)),
+    days3m: days3m,
+    avgBase: avgBase,
+    dailyAvg: dailyAvg,
+    retirementPay: retirementPay,
+    eligible: eligible,
+    weeklyHours: weeklyHours
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { calculateRetirementPay: calculateRetirementPay, subtractMonthsUTC: subtractMonthsUTC, parseDateUTC: parseDateUTC };
+}
+
+/* Browser UI (skipped when extracted for Node verification). */
+if (typeof document !== "undefined") {
+  var $ = function (id) { return document.getElementById(id); };
+  var won = function (n) { return Math.round(n).toLocaleString("ko-KR") + "원"; };
+
+  function updateDays3m() {
+    var retire = parseDateUTC($("retireDate").value);
+    if (!retire) { $("days3m").value = ""; $("periodHint").textContent = "퇴사일을 입력하면 자동으로 계산됩니다."; return; }
+    var start = subtractMonthsUTC(retire, 3);
+    var days = daysBetweenUTC(start, retire);
+    $("days3m").value = days;
+    $("periodHint").textContent = "산정기간: " + fmtDateUTC(start) + " ~ " + fmtDateUTC(new Date(retire - 86400000)) + " (" + days + "일)";
+  }
+  $("retireDate").addEventListener("change", updateDays3m);
+  $("retireDate").addEventListener("input", updateDays3m);
+
+  $("calcBtn").addEventListener("click", function () {
+    $("error").textContent = "";
+    try {
+      var r = calculateRetirementPay({
+        hireDate: $("hireDate").value,
+        retireDate: $("retireDate").value,
+        wage3m: $("wage3m").value,
+        days3m: $("days3m").value,
+        bonusAnnual: $("bonusAnnual").value || 0,
+        leavePayAnnual: $("leavePayAnnual").value || 0,
+        weeklyHours: $("weeklyHours").value
+      });
+      $("total").textContent = won(r.retirementPay);
+      $("serviceDays").textContent = r.serviceDays.toLocaleString("ko-KR") + "일";
+      var years = Math.floor(r.serviceDays / 365);
+      var rem = r.serviceDays - years * 365;
+      $("serviceText").textContent = "약 " + years + "년 " + rem + "일";
+      $("days3mOut").textContent = r.days3m + "일 (" + r.periodStart + " ~ " + r.periodEnd + ")";
+      $("avgBase").textContent = won(r.avgBase);
+      $("dailyAvg").textContent = won(r.dailyAvg);
+      var box = $("eligibility");
+      if (!r.eligible) {
+        var reasons = [];
+        if (r.serviceDays < 365) reasons.push("근속기간이 1년 미만입니다.");
+        if (r.weeklyHours !== null && r.weeklyHours < 15) reasons.push("주 소정근로시간이 15시간 미만입니다.");
+        box.innerHTML = '<div class="danger"><strong>법정 퇴직금 대상이 아닐 수 있습니다.</strong> ' +
+          reasons.join(" ") + ' 위 금액은 공식에 대입한 참고값일 뿐입니다.</div>';
+      } else {
+        box.innerHTML = '<div class="warn">세전 추정치입니다. 퇴직소득세는 별도로 공제될 수 있고, 회사 규정에 따라 실제 금액이 다를 수 있습니다.</div>';
+      }
+      $("result").classList.add("show");
+    } catch (e) {
+      $("result").classList.remove("show");
+      $("error").textContent = e.message;
+    }
+  });
+}
+</script>
+</body>
+</html>

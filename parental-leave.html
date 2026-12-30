@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>2026 육아휴직급여 계산기</title>
+  <style>
+    :root {
+      --ground: #F6F7F9;
+      --card: #FFFFFF;
+      --fill: #F1F3F5;
+      --text: #111214;
+      --quiet: #666C75;
+      --faint: #9AA0A8;
+      --key: #111214;
+      --on-key: #FFFFFF;
+      --green: #0B7A4B;
+      --green-bg: rgb(11 122 75 / .1);
+      --amber: #9A5B00;
+      --amber-bg: rgb(154 91 0 / .1);
+      --blue: #1D5BD6;
+      --bar-track: #E9ECEF;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ground: #101114;
+        --card: #1B1D22;
+        --fill: rgb(255 255 255 / .08);
+        --text: #F4F5F7;
+        --quiet: #B0B5C0;
+        --faint: #7E8490;
+        --key: #F4F5F7;
+        --on-key: #111214;
+        --green: #4ADE80;
+        --green-bg: rgb(74 222 128 / .14);
+        --amber: #FBBF24;
+        --amber-bg: rgb(251 191 36 / .14);
+        --blue: #60A5FA;
+        --bar-track: rgb(255 255 255 / .12);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--ground);
+      color: var(--text);
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-tap-highlight-color: transparent;
+      padding: 16px 16px calc(36px + env(safe-area-inset-bottom));
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    header {
+      padding: 4px 2px 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    .asof {
+      font-size: 12px;
+      color: var(--quiet);
+    }
+
+    /* Mode segmented tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--card);
+      padding: 4px;
+      border-radius: 16px;
+      gap: 4px;
+    }
+    .tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--quiet);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 44px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 140ms ease-out, color 140ms ease-out, transform 120ms ease-out;
+    }
+    .tab:active { transform: scale(.97); }
+    .tab[aria-pressed="true"] {
+      background: var(--key);
+      color: var(--on-key);
+    }
+
+    /* Main layout: single column on phone, 2 columns on wide */
+    .grid {
+      display: grid;
+      gap: 14px;
+      min-width: 0;
+    }
+    @media (min-width: 760px) {
+      .grid {
+        grid-template-columns: 360px minmax(0, 1fr);
+        align-items: start;
+      }
+      .sticky-col {
+        position: sticky;
+        top: 16px;
+        display: grid;
+        gap: 14px;
+      }
+    }
+    .col { display: grid; gap: 14px; min-width: 0; }
+
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 18px;
+      min-width: 0;
+    }
+
+    /* Hero result card (single dark surface) */
+    .hero {
+      background: linear-gradient(135deg, #121821 0%, #1E293B 55%, #0F2E28 100%);
+      color: #FFFFFF;
+      border-radius: 20px;
+      padding: 20px;
+      overflow: hidden;
+    }
+    .hero-label {
+      font-size: 13px;
+      color: rgb(255 255 255 / .74);
+      margin-bottom: 6px;
+    }
+    .hero-total {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      margin: 0;
+    }
+    .hero-total .unit {
+      font-size: 20px;
+      font-weight: 600;
+      color: rgb(255 255 255 / .76);
+      margin-left: 3px;
+    }
+    .hero-sub {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hero-pill {
+      background: rgb(255 255 255 / .12);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+    .hero-pill strong { font-weight: 700; }
+
+    /* Form controls */
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 12px;
+    }
+    .field {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .field:last-child { margin-bottom: 0; }
+    .field-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    label, .label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .val-readout {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--fill);
+      border-radius: 12px;
+      padding: 0 14px;
+      min-height: 48px;
+      transition: box-shadow 140ms ease-out;
+    }
+    .input-wrap:focus-within {
+      box-shadow: 0 0 0 2px var(--key);
+    }
+    .input-wrap input {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      width: 100%;
+      min-width: 0;
+      outline: none;
+      padding: 10px 0;
+    }
+    .input-wrap .suffix {
+      font-size: 14px;
+      color: var(--quiet);
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 120ms ease-out, color 120ms ease-out, transform 120ms ease-out;
+    }
+    .chip:active { transform: scale(.96); }
+    .chip.active {
+      background: var(--key);
+      color: var(--on-key);
+    }
+
+    input[type="range"] {
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bar-track);
+      outline: none;
+      margin: 6px 0 2px;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--key);
+      cursor: pointer;
+    }
+    .range-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--quiet);
+    }
+
+    .parent-divider {
+      margin: 18px 0 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--fill);
+    }
+    .hidden { display: none !important; }
+
+    /* Summary stat rows */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: var(--fill);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .stat-k {
+      font-size: 12px;
+      color: var(--quiet);
+      margin-bottom: 4px;
+    }
+    .stat-v {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .bonus-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--green-bg);
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    .warn-box {
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: var(--amber-bg);
+      color: var(--amber);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    /* Monthly breakdown */
+    .months-list {
+      display: grid;
+      gap: 10px;
+    }
+    .m-row {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+    }
+    .m-idx {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--quiet);
+    }
+    .m-track-wrap {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .m-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bar-track);
+      overflow: hidden;
+    }
+    .m-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--key);
+      transition: width 180ms ease-out;
+    }
+    .m-bar.p66 { background: var(--green); }
+    .m-bar.second { background: var(--blue); }
+    .m-meta {
+      font-size: 12px;
+      color: var(--quiet);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .m-amt {
+      font-size: 14px;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--fill);
+      color: var(--quiet);
+      margin-left: 4px;
+      vertical-align: 1px;
+    }
+
+    /* Dual header for 6+6 */
+    .legend {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--quiet);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: 0;
+    }
+
+    .notes {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--quiet);
+      display: grid;
+      gap: 6px;
+    }
+    .notes strong { color: var(--text); font-weight: 600; }
+    .notes a { color: var(--blue); text-decoration: none; }
+    .reset-btn {
+      appearance: none;
+      border: 0;
+      background: var(--fill);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 44px;
+      width: 100%;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 120ms ease-out;
+    }
+    .reset-btn:active { transform: scale(.98); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav style="display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:0 2px;">
+      <a href="./index.html" style="color:var(--quiet);text-decoration:none;font-weight:600;padding:6px 10px;margin-left:-10px;border-radius:10px;">← 전체 계산기</a>
+      <span style="color:var(--quiet);font-size:12px;">2026.09 시행 기준</span>
+    </nav>
+    <header>
+      <h1>2026 육아휴직급여 계산기</h1>
+      <span class="asof">고용보험법 시행령 제95조·제95조의3 기준</span>
+    </header>
+
+    <div class="tabs" role="group" aria-label="육아휴직 유형">
+      <button class="tab" type="button" data-mode="general" aria-pressed="true">일반</button>
+      <button class="tab" type="button" data-mode="p66" aria-pressed="false">6+6 부모함께</button>
+      <button class="tab" type="button" data-mode="single" aria-pressed="false">한부모 특례</button>
+    </div>
+
+    <div class="grid">
+      <div class="sticky-col">
+        <div class="hero" aria-live="polite">
+          <div class="hero-label" id="heroLabel">예상 총 수령액 (12개월)</div>
+          <p class="hero-total" id="heroTotal">2,310<span class="unit">만 원</span></p>
+          <div class="hero-sub" id="heroSub"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title" id="inputTitleA">내 조건 입력</h2>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="salaryA">월 통상임금 (세전)</label>
+              <span class="val-readout" id="salaryAReadout">300만 원</span>
+            </div>
+            <div class="input-wrap">
+              <input id="salaryA" type="number" inputmode="numeric" min="0" max="2000" step="10" value="300">
+              <span class="suffix">만 원</span>
+            </div>
+            <div class="chips" id="chipsA">
+              <button class="chip" type="button" data-target="A" data-val="200">200만</button>
+              <button class="chip" type="button" data-target="A" data-val="250">250만</button>
+              <button class="chip" type="button" data-target="A" data-val="300">300만</button>
+              <button class="chip" type="button" data-target="A" data-val="350">350만</button>
+              <button class="chip" type="button" data-target="A" data-val="450">450만</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="monthsA" id="monthsALabel">육아휴직 기간</label>
+              <span class="val-readout" id="monthsAReadout">12개월</span>
+            </div>
+            <input id="monthsA" type="range" min="1" max="18" step="1" value="12">
+            <div class="range-scale"><span>1개월</span><span>6개월</span><span>12개월</span><span>18개월</span></div>
+          </div>
+
+          <div id="parentBWrap" class="parent-divider hidden">
+            <h2 class="section-title">배우자 조건 입력</h2>
+
+            <div class="field">
+              <div class="field-head">
+                <label for="salaryB">배우자 월 통상임금 (세전)</label>
+                <span class="val-readout" id="salaryBReadout">350만 원</span>
+              </div>
+              <div class="input-wrap">
+                <input id="salaryB" type="number" inputmode="numeric" min="0" max="2000" step="10" value="350">
+                <span class="suffix">만 원</span>
+              </div>
+              <div class="chips" id="chipsB">
+                <button class="chip" type="button" data-target="B" data-val="250">250만</button>
+                <button class="chip" type="button" data-target="B" data-val="300">300만</button>
+                <button class="chip" type="button" data-target="B" data-val="350">350만</button>
+                <button class="chip" type="button" data-target="B" data-val="400">400만</button>
+                <button class="chip" type="button" data-target="B" data-val="450">450만</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-head">
+                <label for="monthsB">배우자 육아휴직 기간</label>
+                <span class="val-readout" id="monthsBReadout">6개월</span>
+              </div>
+              <input id="monthsB" type="range" min="1" max="18" step="1" value="6">
+              <div class="range-scale"><span>1개월</span><span>6개월</span><span>12개월</span><span>18개월</span></div>
+            </div>
+          </div>
+
+          <button class="reset-btn" type="button" id="resetBtn">기본값으로 되돌리기</button>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <h2 class="section-title">핵심 요약</h2>
+          <div class="summary-grid" id="summaryGrid"></div>
+          <div id="compareBanner"></div>
+          <div id="ruleNotice"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title" id="chartTitle">월별 수령액 상세</h2>
+          <div class="legend hidden" id="legend66">
+            <span><span class="dot" style="background:var(--green)"></span>6+6 특례 적용 (100% · 월 250~450만)</span>
+            <span><span class="dot" style="background:var(--key)"></span>일반 구간 (100%/80%)</span>
+          </div>
+          <div class="months-list" id="monthsList"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">계산 기준 및 꼭 확인할 점</h2>
+          <div class="notes">
+            <div><strong>사후지급금 없음</strong> — 2025년 1월부터 휴직 기간 중 100% 전액 지급돼요.</div>
+            <div><strong>일반 상·하한액</strong> — 1~3개월 100%(상한 250만), 4~6개월 100%(상한 200만), 7개월 이후 80%(상한 160만), 전 구간 하한 70만 원.</div>
+            <div><strong>6+6 부모함께육아휴직제</strong> — 자녀 생후 18개월 이내 부모 모두 사용 시, <strong>공통 사용 개월 수(최대 6개월)</strong> 동안 각자 통상임금 100%(상한 250→250→300→350→400→450만 원). 짧은 쪽 기간을 넘긴 달은 일반 구간으로 계산돼요.</div>
+            <div><strong>한부모 특례</strong> — 첫 3개월 상한이 250만 원 대신 <strong>300만 원</strong>이에요.</div>
+            <div><strong>기간 연장 (최대 18개월)</strong> — 기본 12개월이며, 부모 모두 각 3개월 이상 사용·한부모·중증장애아동 부모는 6개월 연장(총 18개월) 가능해요.</div>
+            <div><strong>주의</strong> — 본 계산은 월 단위 추정치예요. 1개월 미만 구간은 일할계산되며, 고용보험 피보험 단위기간 180일 이상·30일 이상 휴직 요건 충족이 필요해요. 실제 지급액은 고용24에서 확인해 주세요.</div>
+            <div>출처: <a href="https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1024083281">고용보험법 시행령 제95조의3</a> · 고용노동부(1350) 안내</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const CAPS_66 = [250, 250, 300, 350, 400, 450];
+      const FLOOR = 70;
+      const MAX_BAR_SINGLE = 300;
+      const MAX_BAR_66 = 450;
+
+      const DEFAULTS = {
+        mode: 'general',
+        salaryA: 300,
+        monthsA: 12,
+        salaryB: 350,
+        monthsB: 6
+      };
+
+      const KEYS = {
+        mode: 'pl_mode',
+        salaryA: 'pl_salaryA',
+        monthsA: 'pl_monthsA',
+        salaryB: 'pl_salaryB',
+        monthsB: 'pl_monthsB'
+      };
+
+      function readStored(key, fallback, isNum) {
+        try {
+          const v = localStorage.getItem(key);
+          if (v === null || v === '') return fallback;
+          if (!isNum) return v;
+          const n = Number(v);
+          return Number.isFinite(n) ? n : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function writeStored(key, val) {
+        try { localStorage.setItem(key, String(val)); } catch (e) {}
+      }
+
+      const state = {
+        mode: ['general', 'p66', 'single'].includes(readStored(KEYS.mode, DEFAULTS.mode, false))
+          ? readStored(KEYS.mode, DEFAULTS.mode, false)
+          : DEFAULTS.mode,
+        salaryA: Math.max(0, Math.min(2000, readStored(KEYS.salaryA, DEFAULTS.salaryA, true))),
+        monthsA: Math.max(1, Math.min(18, Math.round(readStored(KEYS.monthsA, DEFAULTS.monthsA, true)))),
+        salaryB: Math.max(0, Math.min(2000, readStored(KEYS.salaryB, DEFAULTS.salaryB, true))),
+        monthsB: Math.max(1, Math.min(18, Math.round(readStored(KEYS.monthsB, DEFAULTS.monthsB, true))))
+      };
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function calcPersonMonths(salary, months, opts) {
+        const { isSingle = false, shared66 = 0 } = opts || {};
+        const rows = [];
+        for (let m = 1; m <= months; m++) {
+          let rate = 1;
+          let cap = 200;
+          let kind = 'general';
+          let label = '';
+
+          if (shared66 > 0 && m <= shared66) {
+            rate = 1;
+            cap = CAPS_66[m - 1];
+            kind = 'p66';
+            label = '6+6 특례 · 100%';
+          } else if (m <= 3) {
+            rate = 1;
+            cap = isSingle ? 300 : 250;
+            label = isSingle ? '한부모 특례 · 100%' : '100%';
+          } else if (m <= 6) {
+            rate = 1;
+            cap = 200;
+            label = '100%';
+          } else {
+            rate = 0.8;
+            cap = 160;
+            label = '80%';
+          }
+
+          const raw = salary * rate;
+          let amount = raw;
+          let tag = '';
+          if (raw > cap) {
+            amount = cap;
+            tag = '상한';
+          } else if (raw < FLOOR) {
+            amount = FLOOR;
+            tag = '하한';
+          }
+          amount = Math.round(amount * 10) / 10;
+          rows.push({ month: m, amount, raw, cap, rate, kind, label, tag });
+        }
+        const total = Math.round(rows.reduce((s, r) => s + r.amount, 0) * 10) / 10;
+        return { rows, total };
+      }
+
+      function fmtMan(num) {
+        const rounded = Math.round(num * 10) / 10;
+        return Number.isInteger(rounded)
+          ? rounded.toLocaleString('ko-KR')
+          : rounded.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      }
+
+      function fmtWonShort(man) {
+        return `${fmtMan(man)}만 원`;
+      }
+
+      const $ = (id) => document.getElementById(id);
+
+      function updateChipStates() {
+        document.querySelectorAll('.chip').forEach((btn) => {
+          const target = btn.dataset.target;
+          const val = Number(btn.dataset.val);
+          const cur = target === 'A' ? state.salaryA : state.salaryB;
+          btn.classList.toggle('active', cur === val);
+        });
+      }
+
+      function render() {
+        document.querySelectorAll('.tab').forEach((t) => {
+          t.setAttribute('aria-pressed', String(t.dataset.mode === state.mode));
+        });
+
+        const is66 = state.mode === 'p66';
+        const isSingle = state.mode === 'single';
+
+        $('parentBWrap').classList.toggle('hidden', !is66);
+        $('legend66').classList.toggle('hidden', !is66);
+        $('inputTitleA').textContent = is66 ? '본인 조건 입력' : '내 조건 입력';
+        $('monthsALabel').textContent = is66 ? '본인 육아휴직 기간' : '육아휴직 기간';
+
+        $('salaryAReadout').textContent = fmtWonShort(state.salaryA);
+        $('monthsAReadout').textContent = `${state.monthsA}개월`;
+        $('salaryBReadout').textContent = fmtWonShort(state.salaryB);
+        $('monthsBReadout').textContent = `${state.monthsB}개월`;
+
+        if (document.activeElement !== $('salaryA')) $('salaryA').value = state.salaryA;
+        if (document.activeElement !== $('salaryB')) $('salaryB').value = state.salaryB;
+        $('monthsA').value = state.monthsA;
+        $('monthsB').value = state.monthsB;
+        updateChipStates();
+
+        if (!is66) {
+          const res = calcPersonMonths(state.salaryA, state.monthsA, { isSingle });
+          const genRes = calcPersonMonths(state.salaryA, state.monthsA, { isSingle: false });
+          const avg = res.total / state.monthsA;
+          const first3 = res.rows.slice(0, 3).reduce((s, r) => s + r.amount, 0);
+
+          $('heroLabel').textContent = isSingle
+            ? `한부모 특례 예상 총 수령액 (${state.monthsA}개월)`
+            : `일반 육아휴직 예상 총 수령액 (${state.monthsA}개월)`;
+          $('heroTotal').innerHTML = `${fmtMan(res.total)}<span class="unit">만 원</span>`;
+          $('heroSub').innerHTML = `
+            <span class="hero-pill">월 평균 <strong>${fmtWonShort(avg)}</strong></span>
+            <span class="hero-pill">첫 3개월 합계 <strong>${fmtWonShort(first3)}</strong></span>
+          `;
+
+          $('summaryGrid').innerHTML = `
+            <div class="stat"><div class="stat-k">월 평균 수령액</div><div class="stat-v">${fmtWonShort(avg)}</div></div>
+            <div class="stat"><div class="stat-k">1개월차 수령액</div><div class="stat-v">${fmtWonShort(res.rows[0].amount)}</div></div>
+            <div class="stat"><div class="stat-k">기준 통상임금</div><div class="stat-v">${fmtWonShort(state.salaryA)}</div></div>
+            <div class="stat"><div class="stat-k">사후지급금</div><div class="stat-v">0원 (전액)</div></div>
+          `;
+
+          if (isSingle && res.total > genRes.total) {
+            $('compareBanner').innerHTML = `<div class="bonus-box">일반 육아휴직보다 첫 3개월 특례로 <strong>+${fmtWonShort(res.total - genRes.total)}</strong> 더 받아요.</div>`;
+          } else {
+            $('compareBanner').innerHTML = '';
+          }
+
+          if (state.monthsA > 12) {
+            $('ruleNotice').innerHTML = `<div class="warn-box">13~18개월은 부모 모두 각 3개월 이상 사용·한부모·중증장애아동 부모 요건 충족 시 연장 가능해요.</div>`;
+          } else {
+            $('ruleNotice').innerHTML = '';
+          }
+
+          $('chartTitle').textContent = `월별 수령액 상세 (${state.monthsA}개월)`;
+          $('monthsList').innerHTML = res.rows.map((r) => {
+            const pct = Math.min(100, Math.round((r.amount / MAX_BAR_SINGLE) * 100));
+            return `
+              <div class="m-row">
+                <div class="m-idx">${r.month}개월</div>
+                <div class="m-track-wrap">
+                  <div class="m-track"><div class="m-bar" style="width:${pct}%"></div></div>
+                  <div class="m-meta">${r.label} · 상한 ${r.cap}만${r.tag ? `<span class="tag">${r.tag}</span>` : ''}</div>
+                </div>
+                <div class="m-amt">${fmtWonShort(r.amount)}</div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          const shared = Math.min(6, state.monthsA, state.monthsB);
+          const resA = calcPersonMonths(state.salaryA, state.monthsA, { shared66: shared });
+          const resB = calcPersonMonths(state.salaryB, state.monthsB, { shared66: shared });
+          const genA = calcPersonMonths(state.salaryA, state.monthsA);
+          const genB = calcPersonMonths(state.salaryB, state.monthsB);
+
+          const totalBoth = Math.round((resA.total + resB.total) * 10) / 10;
+          const genBoth = Math.round((genA.total + genB.total) * 10) / 10;
+          const bonus = Math.round((totalBoth - genBoth) * 10) / 10;
+
+          $('heroLabel').textContent = `6+6 부부 합산 예상 총 수령액 (공통 ${shared}개월 적용)`;
+          $('heroTotal').innerHTML = `${fmtMan(totalBoth)}<span class="unit">만 원</span>`;
+          $('heroSub').innerHTML = `
+            <span class="hero-pill">본인 <strong>${fmtWonShort(resA.total)}</strong></span>
+            <span class="hero-pill">배우자 <strong>${fmtWonShort(resB.total)}</strong></span>
+          `;
+
+          $('summaryGrid').innerHTML = `
+            <div class="stat"><div class="stat-k">본인 총액 (${state.monthsA}개월)</div><div class="stat-v">${fmtWonShort(resA.total)}</div></div>
+            <div class="stat"><div class="stat-k">배우자 총액 (${state.monthsB}개월)</div><div class="stat-v">${fmtWonShort(resB.total)}</div></div>
+            <div class="stat"><div class="stat-k">6+6 적용 개월</div><div class="stat-v">각 ${shared}개월</div></div>
+            <div class="stat"><div class="stat-k">일반 대비 추가액</div><div class="stat-v">+${fmtWonShort(bonus)}</div></div>
+          `;
+
+          $('compareBanner').innerHTML = bonus > 0
+            ? `<div class="bonus-box">각자 일반 육아휴직으로 받을 때(${fmtWonShort(genBoth)})보다 <strong>+${fmtWonShort(bonus)}</strong> 더 받아요.</div>`
+            : `<div class="warn-box">현재 통상임금·기간에서는 일반 상한액(250만/200만) 이내라 추가 상향분이 없어요.</div>`;
+
+          const both3 = state.monthsA >= 3 && state.monthsB >= 3;
+          const needsExt = state.monthsA > 12 || state.monthsB > 12;
+          if (needsExt && !both3) {
+            $('ruleNotice').innerHTML = `<div class="warn-box">13~18개월 연장은 부모 모두 각 3개월 이상 사용해야 가능해요.</div>`;
+          } else {
+            $('ruleNotice').innerHTML = `<div class="warn-box">6+6은 각자 휴직 시작 시 자녀가 <strong>생후 18개월 이내</strong>여야 적용되며, 두 번째 사용자 신청 시 첫 번째 사용자의 차액이 소급 지급돼요.</div>`;
+          }
+
+          $('chartTitle').textContent = `본인 월별 수령액 (${state.monthsA}개월 기준 · 배우자 총 ${fmtWonShort(resB.total)})`;
+          $('monthsList').innerHTML = resA.rows.map((r) => {
+            const pct = Math.min(100, Math.round((r.amount / MAX_BAR_66) * 100));
+            return `
+              <div class="m-row">
+                <div class="m-idx">${r.month}개월</div>
+                <div class="m-track-wrap">
+                  <div class="m-track"><div class="m-bar ${r.kind === 'p66' ? 'p66' : ''}" style="width:${pct}%"></div></div>
+                  <div class="m-meta">${r.label} · 상한 ${r.cap}만${r.tag ? `<span class="tag">${r.tag}</span>` : ''}</div>
+                </div>
+                <div class="m-amt">${fmtWonShort(r.amount)}</div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      document.querySelectorAll('.tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          writeStored(KEYS.mode, state.mode);
+          render();
+        });
+      });
+
+      document.querySelectorAll('.chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.dataset.val);
+          if (btn.dataset.target === 'A') {
+            state.salaryA = val;
+            writeStored(KEYS.salaryA, val);
+          } else {
+            state.salaryB = val;
+            writeStored(KEYS.salaryB, val);
+          }
+          render();
+        });
+      });
+
+      $('salaryA').addEventListener('input', (e) => {
+        const val = clamp(Number(e.target.value) || 0, 0, 2000);
+        state.salaryA = val;
+        writeStored(KEYS.salaryA, val);
+        render();
+      });
+      $('salaryB').addEventListener('input', (e) => {
+        const val = clamp(Number(e.target.value) || 0, 0, 2000);
+        state.salaryB = val;
+        writeStored(KEYS.salaryB, val);
+        render();
+      });
+      $('monthsA').addEventListener('input', (e) => {
+        const val = clamp(Math.round(Number(e.target.value) || 1), 1, 18);
+        state.monthsA = val;
+        writeStored(KEYS.monthsA, val);
+        render();
+      });
+      $('monthsB').addEventListener('input', (e) => {
+        const val = clamp(Math.round(Number(e.target.value) || 1), 1, 18);
+        state.monthsB = val;
+        writeStored(KEYS.monthsB, val);
+        render();
+      });
+
+      $('resetBtn').addEventListener('click', () => {
+        Object.assign(state, DEFAULTS);
+        Object.keys(KEYS).forEach((k) => writeStored(KEYS[k], DEFAULTS[k]));
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
